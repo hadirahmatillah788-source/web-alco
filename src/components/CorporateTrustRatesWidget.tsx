@@ -17,9 +17,9 @@ import {
   Clock,
   Sparkles,
   Printer,
-  FileText,
 } from "lucide-react";
 import { PrintSukuBungaModal } from "@/components/PrintSukuBungaModal";
+import { groupProductsByName, splitRateParts } from "@/lib/sukuBungaFormat";
 
 interface ProdukBungaItem {
   id: string;
@@ -81,7 +81,6 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
 
   // Form states for Product
   const [productName, setProductName] = useState("");
-  const [productNomorKeputusan, setProductNomorKeputusan] = useState("");
   const [productRate, setProductRate] = useState("");
   const [productTenor, setProductTenor] = useState("");
   const [productKeterangan, setProductKeterangan] = useState("");
@@ -162,7 +161,6 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
     if (!activeCategory) return;
     setEditingProduct(null);
     setProductName("");
-    setProductNomorKeputusan("");
     setProductRate("");
     setProductTenor("");
     setProductKeterangan("");
@@ -173,7 +171,6 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
   const handleOpenEditProduct = (prod: ProdukBungaItem) => {
     setEditingProduct(prod);
     setProductName(prod.nama);
-    setProductNomorKeputusan(prod.nomorKeputusan || "");
     setProductRate(prod.rate);
     setProductTenor(prod.tenorTiering || "");
     setProductKeterangan(prod.keterangan || "");
@@ -215,7 +212,6 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
           kategoriId: activeCategory.id,
           nama: productName.trim(),
           rate: productRate.trim(),
-          nomorKeputusan: productNomorKeputusan.trim() || null,
           tenorTiering: productTenor.trim() || null,
           keterangan: productKeterangan.trim() || null,
         }),
@@ -477,111 +473,128 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
                 )}
               </div>
 
-              {/* TABEL SUKU BUNGA KORPORAT: Nama Produk | Nomor Keputusan | Jangka Waktu | Suku Bunga | Keterangan */}
+              {/* TABEL SUKU BUNGA KORPORAT: No. | Nama Produk | Jangka Waktu | Suku Bunga | Keterangan */}
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-100/90 text-slate-700 font-bold border-b border-slate-200">
-                      <th className="py-3 px-4 w-12 text-center text-[11px]">No.</th>
-                      <th className="py-3 px-4 text-[11px]">Nama Produk</th>
-                      <th className="py-3 px-4 text-[11px]">Nomor Keputusan</th>
-                      <th className="py-3 px-4 text-[11px]">Jangka Waktu</th>
-                      <th className="py-3 px-4 text-[11px]">Suku Bunga</th>
-                      <th className="py-3 px-4 text-[11px]">Keterangan</th>
-                      {isMaker && <th className="py-3 px-4 w-24 text-center text-[11px]">Aksi</th>}
+                    <tr className="bg-slate-100/90 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
+                      <th className="py-3.5 px-4 w-14 text-center">No.</th>
+                      <th className="py-3.5 px-4 min-w-[210px] w-[28%] text-left">Nama Produk</th>
+                      <th className="py-3.5 px-4 min-w-[140px] w-[18%] text-center">Jangka Waktu</th>
+                      <th className="py-3.5 px-4 min-w-[175px] w-[23%] text-center">Suku Bunga</th>
+                      <th className="py-3.5 px-4 min-w-[210px] text-left">Keterangan</th>
+                      {isMaker && <th className="py-3.5 px-4 w-24 text-center">Aksi</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="bg-white">
                     {activeCategory.produk && activeCategory.produk.length > 0 ? (
-                      activeCategory.produk.map((prod, pIdx) => (
-                        <tr
-                          key={prod.id}
-                          className={
-                            pIdx % 2 === 0
-                              ? "bg-white hover:bg-slate-50 transition-colors"
-                              : "bg-slate-50/40 hover:bg-slate-50 transition-colors"
-                          }
-                        >
-                          {/* No. */}
-                          <td className="py-3 px-4 text-center font-medium text-slate-400">
-                            {pIdx + 1}
-                          </td>
-
-                          {/* 1. Nama Produk */}
-                          <td className="py-3 px-4 font-semibold text-slate-900">
-                            {prod.nama}
-                            {prod.saldoMinimal && (
-                              <span className="block text-[10px] text-slate-400 font-normal">
-                                {prod.saldoMinimal}
-                              </span>
-                            )}
-                          </td>
-
-                          {/* 2. Nomor Keputusan */}
-                          <td className="py-3 px-4 text-slate-700 font-medium">
-                            {prod.nomorKeputusan ? (
-                              <span className="inline-flex items-center gap-1 bg-blue-50/80 border border-blue-200/80 px-2 py-0.5 rounded-md text-[11px] font-semibold text-[#143265]">
-                                <FileText className="w-3 h-3 text-[#143265]" />
-                                {prod.nomorKeputusan}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400 italic">-</span>
-                            )}
-                          </td>
-
-                          {/* 3. Jangka Waktu (Tenor / Tiering) */}
-                          <td className="py-3 px-4 text-slate-700 font-medium">
-                            {prod.tenorTiering ? (
-                              <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md text-[11px] text-slate-700">
-                                <Clock className="w-3 h-3 text-slate-400" />
-                                {prod.tenorTiering}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400 italic">-</span>
-                            )}
-                          </td>
-
-                          {/* 4. Suku Bunga (Rate) */}
-                          <td className="py-3 px-4">
-                            <span className="font-extrabold text-[#143265] text-xs sm:text-sm bg-blue-50/70 border border-blue-200/60 px-2 py-0.5 rounded-md inline-block">
-                              {prod.rate}
-                            </span>
-                          </td>
-
-                          {/* 5. Keterangan */}
-                          <td className="py-3 px-4 text-slate-600 leading-relaxed text-[11px]">
-                            {prod.keterangan || <span className="text-slate-400 italic">-</span>}
-                          </td>
-
-                          {/* Aksi Maker */}
-                          {isMaker && (
-                            <td className="py-3 px-4 text-center">
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditProduct(prod)}
-                                  className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
-                                  title="Edit Produk"
-                                >
-                                  <Edit2 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteProduct(prod.id, prod.nama)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                  title="Hapus Produk"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                      groupProductsByName(activeCategory.produk).map(({ prod, isFirstInGroup, groupIndex }, pIdx) => {
+                        const rateParts = splitRateParts(prod.rate);
+                        return (
+                          <tr
+                            key={prod.id}
+                            className={`transition-colors ${
+                              pIdx === 0
+                                ? ""
+                                : isFirstInGroup
+                                  ? "border-t border-slate-200"
+                                  : "border-t border-slate-100"
+                            } ${
+                              groupIndex % 2 === 0
+                                ? "bg-white hover:bg-blue-50/40"
+                                : "bg-slate-50/60 hover:bg-blue-50/40"
+                            }`}
+                          >
+                            {/* No. */}
+                            <td className="py-3 px-4 text-center align-middle font-medium text-xs tabular-nums text-slate-400">
+                              {pIdx + 1}
                             </td>
-                          )}
-                        </tr>
-                      ))
+
+                            {/* 1. Nama Produk */}
+                            <td className="py-3 px-4 align-middle">
+                              <div
+                                className={`text-[13px] leading-snug ${
+                                  isFirstInGroup
+                                    ? "font-semibold text-slate-900"
+                                    : "font-medium text-slate-500"
+                                }`}
+                              >
+                                {prod.nama}
+                              </div>
+                              {prod.saldoMinimal && (
+                                <span className="block text-[11px] text-slate-400 font-normal mt-0.5">
+                                  {prod.saldoMinimal}
+                                </span>
+                              )}
+                            </td>
+
+                            {/* 2. Jangka Waktu (Tenor / Tiering) */}
+                            <td className="py-3 px-4 align-middle text-center">
+                              {prod.tenorTiering ? (
+                                <span className="inline-flex items-center justify-center gap-1.5 bg-slate-100/90 border border-slate-200/80 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 whitespace-nowrap">
+                                  <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                                  <span>{prod.tenorTiering}</span>
+                                </span>
+                              ) : (
+                                <span className="text-slate-300 text-xs select-none">—</span>
+                              )}
+                            </td>
+
+                            {/* 3. Suku Bunga (Rate) */}
+                            <td className="py-3 px-4 align-middle text-center">
+                              {rateParts.length > 1 ? (
+                                <div className="inline-flex flex-col items-center gap-1">
+                                  {rateParts.map((part, rIdx) => (
+                                    <span
+                                      key={rIdx}
+                                      className="font-bold text-[#143265] text-xs tabular-nums bg-blue-50/80 border border-blue-200/70 px-2.5 py-0.5 rounded-md whitespace-nowrap"
+                                    >
+                                      {part}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="font-bold text-[#143265] text-[13px] tabular-nums bg-blue-50/80 border border-blue-200/70 px-3 py-1 rounded-lg inline-block whitespace-nowrap">
+                                  {prod.rate}
+                                </span>
+                              )}
+                            </td>
+
+                            {/* 4. Keterangan */}
+                            <td className="py-3 px-4 align-middle text-[13px] text-slate-700 leading-relaxed tabular-nums">
+                              {prod.keterangan || <span className="text-slate-300 text-xs select-none">—</span>}
+                            </td>
+
+                            {/* Aksi Maker */}
+                            {isMaker && (
+                              <td className="py-3 px-4 align-middle text-center">
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditProduct(prod)}
+                                    className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Edit Produk"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteProduct(prod.id, prod.nama)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Hapus Produk"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td
-                          colSpan={isMaker ? 7 : 6}
+                          colSpan={isMaker ? 6 : 5}
                           className="py-10 text-center text-xs text-slate-400 italic"
                         >
                           Belum ada produk suku bunga terdaftar pada kategori {activeCategory.nama}.
@@ -722,27 +735,14 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  2. Nomor Keputusan Rapat / SK ALCO
-                </label>
-                <input
-                  type="text"
-                  placeholder="Misal: ALCO/BA/2026/XII/020 atau SK No. 014/ALCO/X/2026..."
-                  value={productNomorKeputusan}
-                  onChange={(e) => setProductNomorKeputusan(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#143265] focus:outline-none"
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    3. Jangka Waktu
+                    2. Jangka Waktu
                   </label>
                   <input
                     type="text"
-                    placeholder="Misal: 1 Bulan, 1 - 3 Tahun, Saldo > Rp 100 Jt..."
+                    placeholder="Misal: 1 dan 3 Bulan, 3 Tahun..."
                     value={productTenor}
                     onChange={(e) => setProductTenor(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#143265] focus:outline-none"
@@ -751,11 +751,11 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    4. Suku Bunga *
+                    3. Suku Bunga *
                   </label>
                   <input
                     type="text"
-                    placeholder="Misal: 2.5% p.a., 4.8% p.a...."
+                    placeholder="Misal: 2,85% atau 12,00% (Anuitas)"
                     value={productRate}
                     onChange={(e) => setProductRate(e.target.value)}
                     required
@@ -766,7 +766,7 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  5. Keterangan
+                  4. Keterangan
                 </label>
                 <textarea
                   rows={2}

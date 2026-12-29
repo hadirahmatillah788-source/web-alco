@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
+import { groupProductsByName, splitRateParts } from "@/lib/sukuBungaFormat";
 
 interface ProdukBungaItem {
   id: string;
@@ -297,45 +298,62 @@ export function PrintSukuBungaModal({ isOpen, onClose, groups }: PrintSukuBungaM
                         {/* Tabel Data Suku Bunga Murni (Rapi & Padat) */}
                         <table className="w-full text-left text-[11px] border-collapse">
                           <thead>
-                            <tr className="bg-slate-50 text-slate-800 font-bold border-b border-slate-300">
-                              <th className="py-1 px-2 w-8 text-center border-r border-slate-300">No</th>
-                              <th className="py-1 px-2.5 border-r border-slate-300">Nama Produk</th>
-                              <th className="py-1 px-2.5 border-r border-slate-300 w-36">No. Keputusan</th>
-                              <th className="py-1 px-2.5 text-right border-r border-slate-300 w-44">
-                                Suku Bunga / Nisbah
+                            <tr className="bg-slate-50 text-slate-700 font-bold border-b border-slate-300 uppercase tracking-wider text-[10px]">
+                              <th className="py-1.5 px-2 w-9 text-center border-r border-slate-300">No</th>
+                              <th className="py-1.5 px-2.5 w-[27%] border-r border-slate-300">Nama Produk</th>
+                              <th className="py-1.5 px-2.5 w-[17%] text-center border-r border-slate-300">
+                                Jangka Waktu
                               </th>
-                              <th className="py-1 px-2.5 border-r border-slate-300 w-36">
-                                Jangka Waktu / Tenor
+                              <th className="py-1.5 px-2.5 w-[25%] text-center border-r border-slate-300">
+                                Suku Bunga
                               </th>
-                              <th className="py-1 px-2.5">Keterangan</th>
+                              <th className="py-1.5 px-2.5">Keterangan</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200">
-                            {activeProducts.map((prod, prodIdx) => (
-                              <tr
-                                key={prod.id}
-                                className={prodIdx % 2 === 0 ? "bg-white" : "bg-slate-50/70"}
-                              >
-                                <td className="py-1.5 px-2 text-center text-slate-500 font-mono text-[10px] border-r border-slate-200">
-                                  {prodIdx + 1}
-                                </td>
-                                <td className="py-1.5 px-2.5 font-bold text-slate-900 border-r border-slate-200">
-                                  {prod.nama}
-                                </td>
-                                <td className="py-1.5 px-2.5 font-mono text-slate-700 text-[10px] border-r border-slate-200">
-                                  {prod.nomorKeputusan || "-"}
-                                </td>
-                                <td className="py-1.5 px-2.5 text-right font-black text-[#143265] text-[11px] border-r border-slate-200">
-                                  {prod.rate}
-                                </td>
-                                <td className="py-1.5 px-2.5 text-slate-700 border-r border-slate-200">
-                                  {prod.tenorTiering || "-"}
-                                </td>
-                                <td className="py-1.5 px-2.5 text-slate-600 text-[10px] leading-relaxed">
-                                  {prod.keterangan || "-"}
-                                </td>
-                              </tr>
-                            ))}
+                          <tbody>
+                            {groupProductsByName(activeProducts).map(({ prod, isFirstInGroup, groupIndex }, prodIdx) => {
+                              const rateParts = splitRateParts(prod.rate);
+                              return (
+                                <tr
+                                  key={prod.id}
+                                  className={`${
+                                    prodIdx === 0
+                                      ? ""
+                                      : isFirstInGroup
+                                        ? "border-t border-slate-300"
+                                        : "border-t border-slate-200"
+                                  } ${groupIndex % 2 === 0 ? "bg-white" : "bg-slate-50/70"}`}
+                                >
+                                  <td className="py-1.5 px-2 text-center align-middle text-slate-500 font-mono tabular-nums text-[10px] border-r border-slate-200">
+                                    {prodIdx + 1}
+                                  </td>
+                                  <td
+                                    className={`py-1.5 px-2.5 align-middle border-r border-slate-200 ${
+                                      isFirstInGroup ? "font-bold text-slate-900" : "font-medium text-slate-600"
+                                    }`}
+                                  >
+                                    {prod.nama}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-center align-middle text-slate-700 border-r border-slate-200">
+                                    {prod.tenorTiering || "—"}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-center align-middle font-bold text-[#143265] text-[11px] tabular-nums border-r border-slate-200">
+                                    {rateParts.length > 1 ? (
+                                      <div className="space-y-0.5">
+                                        {rateParts.map((part, rIdx) => (
+                                          <div key={rIdx}>{part}</div>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      prod.rate
+                                    )}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 align-middle text-slate-700 text-[10.5px] leading-relaxed tabular-nums">
+                                    {prod.keterangan || "—"}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
