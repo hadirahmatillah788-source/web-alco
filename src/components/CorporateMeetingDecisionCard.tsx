@@ -84,7 +84,7 @@ export function CorporateMeetingDecisionCard({
     }
     // Jika tidak ada ringkasan terpisah, ambil ~180 karakter pertama dari isiKeputusan
     const cleanText = (rapat.isiKeputusan || "")
-      .replace(/[#*|`-]/g, "")
+      .replace(/[#*|`^]|<<|-{2,}/g, "")
       .replace(/\s+/g, " ")
       .trim();
     return cleanText.length > 200 ? cleanText.slice(0, 197) + "..." : cleanText;

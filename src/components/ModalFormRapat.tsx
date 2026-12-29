@@ -42,11 +42,16 @@ export function ModalFormRapat({ isOpen, onClose, onSuccess, initialData }: Moda
         .then((json) => {
           if (json.data && Array.isArray(json.data) && json.data.length > 0) {
             setAvailableCategories(json.data);
+            if (!initialData) {
+              setKategori((prev) =>
+                json.data.some((c: { nama?: string }) => c.nama === prev) ? prev : json.data[0].nama
+              );
+            }
           }
         })
         .catch((err) => console.error("Error fetching categories:", err));
     }
-  }, [isOpen]);
+  }, [isOpen, initialData]);
 
   // New attachment inputs
   const [newLampiranName, setNewLampiranName] = useState("");

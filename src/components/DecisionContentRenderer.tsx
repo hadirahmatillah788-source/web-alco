@@ -6,6 +6,78 @@ interface DecisionContentRendererProps {
   content: string;
 }
 
+interface CellSpan {
+  text: string;
+  colSpan: number;
+  rowSpan: number;
+}
+
+function parseTableCells(line: string): string[] {
+  const parts = line.split("|");
+  const start = parts[0].trim() === "" ? 1 : 0;
+  const end = parts.length > 1 && parts[parts.length - 1].trim() === "" ? parts.length - 1 : parts.length;
+  return parts.slice(start, end).map((s) => s.trim());
+}
+
+function isSeparatorLine(line: string): boolean {
+  const cells = parseTableCells(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function normalizeGrid(rows: string[][], colCount: number): string[][] {
+  return rows.map((row) => {
+    if (row.length >= colCount) return row.slice(0, colCount);
+    return [...row, ...Array(colCount - row.length).fill("")];
+  });
+}
+
+function buildCellSpans(grid: string[][]): (CellSpan | null)[][] {
+  const numRows = grid.length;
+  if (numRows === 0) return [];
+  const numCols = grid[0].length;
+  const visited: boolean[][] = Array.from({ length: numRows }, () => Array(numCols).fill(false));
+  const spans: (CellSpan | null)[][] = Array.from({ length: numRows }, () => Array(numCols).fill(null));
+
+  for (let r = 0; r < numRows; r++) {
+    for (let c = 0; c < numCols; c++) {
+      if (visited[r][c]) continue;
+      const rawVal = grid[r][c];
+
+      let colSpan = 1;
+      while (c + colSpan < numCols && !visited[r][c + colSpan] && grid[r][c + colSpan] === "<<") {
+        colSpan++;
+      }
+
+      let rowSpan = 1;
+      while (r + rowSpan < numRows) {
+        let allVerticalMerge = true;
+        for (let k = c; k < c + colSpan; k++) {
+          if (visited[r + rowSpan][k] || grid[r + rowSpan][k] !== "^") {
+            allVerticalMerge = false;
+            break;
+          }
+        }
+        if (!allVerticalMerge) break;
+        rowSpan++;
+      }
+
+      for (let rr = r; rr < r + rowSpan; rr++) {
+        for (let cc = c; cc < c + colSpan; cc++) {
+          visited[rr][cc] = true;
+        }
+      }
+
+      spans[r][c] = {
+        text: rawVal === "^" || rawVal === "<<" ? "" : rawVal,
+        colSpan,
+        rowSpan,
+      };
+    }
+  }
+
+  return spans;
+}
+
 export function DecisionContentRenderer({ content }: DecisionContentRendererProps) {
   if (!content) return null;
 
@@ -18,45 +90,78 @@ export function DecisionContentRenderer({ content }: DecisionContentRendererProp
 
   const flushTable = (indexKey: number) => {
     if (tableLines.length >= 2) {
-      // Parse table
-      const headerLine = tableLines[0];
-      const dataLines = tableLines.slice(2); // Skip separator line | :--- | :--- |
+      const sepIdx = tableLines.findIndex(isSeparatorLine);
+      let rawHeaders: string[][] = [];
+      let rawBody: string[][] = [];
 
-      const headers = headerLine
-        .split("|")
-        .map((s) => s.trim())
-        .filter((s, idx, arr) => (idx === 0 && s === "") || (idx === arr.length - 1 && s === "") ? false : true);
+      if (sepIdx >= 0) {
+        rawHeaders = tableLines.slice(0, sepIdx).map(parseTableCells);
+        rawBody = tableLines.slice(sepIdx + 1).map(parseTableCells);
+      } else {
+        rawHeaders = [parseTableCells(tableLines[0])];
+        rawBody = tableLines.slice(1).map(parseTableCells);
+      }
 
-      const rows = dataLines.map((line) => {
-        return line
-          .split("|")
-          .map((s) => s.trim())
-          .filter((s, idx, arr) => (idx === 0 && s === "") || (idx === arr.length - 1 && s === "") ? false : true);
-      });
+      // If single header row has only empty cells (headerless spreadsheet table), omit <thead>
+      const isHeaderless = rawHeaders.length === 1 && rawHeaders[0].every((h) => h === "");
+      const effectiveHeaders = isHeaderless ? [] : rawHeaders;
+
+      const colCount = Math.max(
+        1,
+        ...effectiveHeaders.map((r) => r.length),
+        ...rawBody.map((r) => r.length)
+      );
+
+      const headerSpans = buildCellSpans(normalizeGrid(effectiveHeaders, colCount));
+      const bodySpans = buildCellSpans(normalizeGrid(rawBody, colCount));
 
       blocks.push(
         <div key={`table-${indexKey}`} className="my-4 border border-slate-200/90 rounded-xl overflow-x-auto shadow-2xs">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-100/90 text-slate-700 font-semibold border-b border-slate-200">
-                {headers.map((h, hIdx) => (
-                  <th key={hIdx} className="px-3.5 py-2.5 font-bold text-[11px] text-slate-800">
-                    {formatInline(h)}
-                  </th>
+          <table className="min-w-full text-left text-xs border-collapse">
+            {headerSpans.length > 0 && (
+              <thead>
+                {headerSpans.map((row, hRowIdx) => (
+                  <tr key={hRowIdx} className="bg-slate-100/90 text-slate-700 font-semibold">
+                    {row.map((cell, cIdx) => {
+                      if (!cell) return null;
+                      return (
+                        <th
+                          key={cIdx}
+                          colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
+                          rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
+                          className={`px-3.5 py-2.5 font-bold text-[11px] text-slate-800 border border-slate-200/90 ${
+                            cell.rowSpan > 1 ? "align-middle" : ""
+                          } ${cell.colSpan > 1 ? "text-center" : ""}`}
+                        >
+                          {formatInline(cell.text)}
+                        </th>
+                      );
+                    })}
+                  </tr>
                 ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {rows.map((row, rIdx) => (
+              </thead>
+            )}
+            <tbody className="bg-white">
+              {bodySpans.map((row, rIdx) => (
                 <tr
                   key={rIdx}
-                  className={rIdx % 2 === 0 ? "bg-white hover:bg-slate-50 transition-colors" : "bg-slate-50/50 hover:bg-slate-50 transition-colors"}
+                  className={rIdx % 2 === 0 ? "bg-white hover:bg-slate-50/70 transition-colors" : "bg-slate-50/40 hover:bg-slate-50/80 transition-colors"}
                 >
-                  {row.map((cell, cIdx) => (
-                    <td key={cIdx} className="px-3.5 py-2 text-xs text-slate-800 font-normal">
-                      {formatInline(cell)}
-                    </td>
-                  ))}
+                  {row.map((cell, cIdx) => {
+                    if (!cell) return null;
+                    return (
+                      <td
+                        key={cIdx}
+                        colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
+                        rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
+                        className={`px-3.5 py-2 text-xs text-slate-800 font-normal border border-slate-200/80 ${
+                          cell.rowSpan > 1 ? "align-middle font-medium bg-white" : "align-top"
+                        } ${cell.colSpan >= colCount ? "font-semibold bg-slate-50/80" : ""}`}
+                      >
+                        {formatInline(cell.text)}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

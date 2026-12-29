@@ -24,6 +24,88 @@ import {
   X,
 } from "lucide-react";
 
+function getVisiblePages(currentPage: number, totalPages: number): (number | "...")[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: (number | "...")[] = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) pages.push("...");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < totalPages - 1) pages.push("...");
+  pages.push(totalPages);
+  return pages;
+}
+
+function PaginationBar({
+  currentPage,
+  totalPages,
+  totalCount,
+  itemsPerPage,
+  itemLabel,
+  onPageChange,
+}: {
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+  itemsPerPage: number;
+  itemLabel: string;
+  onPageChange: (page: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  const visiblePages = getVisiblePages(currentPage, totalPages);
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200 bg-white p-4 rounded-xl border">
+      <p className="text-xs text-slate-500 font-medium">
+        Menampilkan <strong>{(currentPage - 1) * itemsPerPage + 1}</strong> -{" "}
+        <strong>{Math.min(currentPage * itemsPerPage, totalCount)}</strong> dari{" "}
+        <strong>{totalCount}</strong> {itemLabel}
+      </p>
+
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <button
+          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+          disabled={currentPage === 1}
+          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
+        >
+          &larr; Sebelumnya
+        </button>
+
+        {visiblePages.map((pageItem, idx) =>
+          pageItem === "..." ? (
+            <span key={`ellipsis-${idx}`} className="px-1.5 text-xs font-bold text-slate-400">
+              ...
+            </span>
+          ) : (
+            <button
+              key={pageItem}
+              onClick={() => onPageChange(pageItem)}
+              className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                pageItem === currentPage
+                  ? "bg-[#143265] text-white shadow-2xs"
+                  : "bg-white hover:bg-slate-100 border border-slate-200 text-slate-700"
+              }`}
+            >
+              {pageItem}
+            </button>
+          )
+        )}
+
+        <button
+          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+          disabled={currentPage >= totalPages}
+          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
+        >
+          Selanjutnya &rarr;
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -453,45 +535,14 @@ export default function HomePage() {
                 ))}
 
                 {/* Pagination jika keputusan lebih dari 20 */}
-                {totalPages > 1 && (
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200 bg-white p-4 rounded-xl border">
-                    <p className="text-xs text-slate-500 font-medium">
-                      Menampilkan <strong>{(currentPage - 1) * itemsPerPage + 1}</strong> - <strong>{Math.min(currentPage * itemsPerPage, totalCount)}</strong> dari <strong>{totalCount}</strong> keputusan rapat
-                    </p>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
-                      >
-                        &larr; Sebelumnya
-                      </button>
-
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                        <button
-                          key={pageNum}
-                          onClick={() => setCurrentPage(pageNum)}
-                          className={`w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            pageNum === currentPage
-                              ? "bg-[#143265] text-white shadow-2xs"
-                              : "bg-white hover:bg-slate-100 border border-slate-200 text-slate-700"
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      ))}
-
-                      <button
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                        disabled={currentPage >= totalPages}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
-                      >
-                        Selanjutnya &rarr;
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <PaginationBar
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalCount={totalCount}
+                  itemsPerPage={itemsPerPage}
+                  itemLabel="keputusan rapat"
+                  onPageChange={setCurrentPage}
+                />
               </div>
             )}
           </div>
@@ -616,45 +667,14 @@ export default function HomePage() {
                 ))}
 
                 {/* Pagination jika arsip lebih dari 20 */}
-                {totalPages > 1 && (
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200 bg-white p-4 rounded-xl border">
-                    <p className="text-xs text-slate-500 font-medium">
-                      Menampilkan <strong>{(currentPage - 1) * itemsPerPage + 1}</strong> - <strong>{Math.min(currentPage * itemsPerPage, totalCount)}</strong> dari <strong>{totalCount}</strong> arsip
-                    </p>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
-                      >
-                        &larr; Sebelumnya
-                      </button>
-
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                        <button
-                          key={pageNum}
-                          onClick={() => setCurrentPage(pageNum)}
-                          className={`w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            pageNum === currentPage
-                              ? "bg-[#143265] text-white shadow-2xs"
-                              : "bg-white hover:bg-slate-100 border border-slate-200 text-slate-700"
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      ))}
-
-                      <button
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                        disabled={currentPage >= totalPages}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
-                      >
-                        Selanjutnya &rarr;
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <PaginationBar
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalCount={totalCount}
+                  itemsPerPage={itemsPerPage}
+                  itemLabel="arsip"
+                  onPageChange={setCurrentPage}
+                />
               </div>
             )}
           </div>
