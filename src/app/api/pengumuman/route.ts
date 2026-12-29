@@ -59,6 +59,7 @@ export async function GET(request: NextRequest) {
         ? {
             OR: [
               { judul: { contains: query, mode: "insensitive" } },
+              { kategori: { contains: query, mode: "insensitive" } },
               { nomorRapat: { contains: query, mode: "insensitive" } },
               { ringkasan: { contains: query, mode: "insensitive" } },
               { isiKeputusan: { contains: query, mode: "insensitive" } },
