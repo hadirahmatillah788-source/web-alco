@@ -40,6 +40,7 @@ interface ProdukBungaItem {
 
 interface KategoriBungaItem {
   id: string;
+  sheet?: string | null;
   nama: string;
   slug: string;
   deskripsi?: string | null;

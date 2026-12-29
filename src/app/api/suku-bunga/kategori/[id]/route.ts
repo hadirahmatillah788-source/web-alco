@@ -19,11 +19,12 @@ export async function PUT(
 
     const { id } = await params;
     const body = await request.json();
-    const { nama, deskripsi, urutan } = body;
+    const { sheet, nama, deskripsi, urutan } = body;
 
     const updated = await prisma.kategoriBunga.update({
       where: { id },
       data: {
+        sheet: sheet !== undefined ? (sheet?.trim() || null) : undefined,
         nama: nama?.trim(),
         deskripsi: deskripsi !== undefined ? (deskripsi?.trim() || null) : undefined,
         urutan: urutan !== undefined ? Number(urutan) : undefined,

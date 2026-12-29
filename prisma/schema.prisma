@@ -108,6 +108,7 @@ model KategoriBunga {
   id          String        @id @default(cuid())
   jenisId     String
   jenis       JenisBunga    @relation(fields: [jenisId], references: [id], onDelete: Cascade)
+  sheet       String?
   nama        String        // e.g. "Tabungan", "Kredit Produktif", "Deposito", "Giro"
   slug        String
   deskripsi   String?

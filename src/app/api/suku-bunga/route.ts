@@ -54,6 +54,7 @@ export async function GET(request: NextRequest) {
       deskripsi: j.deskripsi,
       kategori: j.kategori.map((k) => ({
         id: k.id,
+        sheet: k.sheet,
         nama: k.nama,
         slug: k.slug,
         deskripsi: k.deskripsi,

@@ -18,6 +18,7 @@ interface ProdukBungaItem {
 
 interface KategoriBungaItem {
   id: string;
+  sheet?: string | null;
   nama: string;
   slug: string;
   deskripsi?: string | null;
@@ -278,14 +279,14 @@ export function PrintSukuBungaModal({ isOpen, onClose, groups }: PrintSukuBungaM
                       >
                         {/* Header Kategori */}
                         <div className="bg-slate-100 px-3 py-1 border-b border-slate-300 flex items-center justify-between kategori-header">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-4 h-4 rounded-full bg-[#143265] text-white text-[9px] font-bold flex items-center justify-center">
-                              {katIdx + 1}
-                            </span>
-                            <h3 className="text-[11px] font-bold text-slate-900 uppercase tracking-wide">
-                              Kategori: {kat.nama}
-                            </h3>
-                          </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-4 h-4 rounded-full bg-[#143265] text-white text-[9px] font-bold flex items-center justify-center">
+                                {katIdx + 1}
+                              </span>
+                              <h3 className="text-[11px] font-bold text-slate-900 uppercase tracking-wide">
+                                {kat.sheet ? `${kat.sheet} — ` : ""}Kategori: {kat.nama}
+                              </h3>
+                            </div>
                           {kat.deskripsi && (
                             <span className="text-[10px] text-slate-500 italic max-w-sm text-right truncate hidden sm:inline">
                               {kat.deskripsi}
@@ -300,7 +301,7 @@ export function PrintSukuBungaModal({ isOpen, onClose, groups }: PrintSukuBungaM
                               <th className="py-1 px-2 w-8 text-center border-r border-slate-300">No</th>
                               <th className="py-1 px-2.5 border-r border-slate-300">Nama Produk</th>
                               <th className="py-1 px-2.5 border-r border-slate-300 w-36">No. Keputusan</th>
-                              <th className="py-1 px-2.5 text-right border-r border-slate-300 w-36 whitespace-nowrap">
+                              <th className="py-1 px-2.5 text-right border-r border-slate-300 w-44">
                                 Suku Bunga / Nisbah
                               </th>
                               <th className="py-1 px-2.5 border-r border-slate-300 w-36">
@@ -324,7 +325,7 @@ export function PrintSukuBungaModal({ isOpen, onClose, groups }: PrintSukuBungaM
                                 <td className="py-1.5 px-2.5 font-mono text-slate-700 text-[10px] border-r border-slate-200">
                                   {prod.nomorKeputusan || "-"}
                                 </td>
-                                <td className="py-1.5 px-2.5 text-right font-black text-[#143265] text-xs whitespace-nowrap border-r border-slate-200">
+                                <td className="py-1.5 px-2.5 text-right font-black text-[#143265] text-[11px] border-r border-slate-200">
                                   {prod.rate}
                                 </td>
                                 <td className="py-1.5 px-2.5 text-slate-700 border-r border-slate-200">

@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { jenisId, kodeJenis, nama, deskripsi } = body;
+    const { jenisId, kodeJenis, sheet, nama, deskripsi } = body;
 
     if (!nama || (!jenisId && !kodeJenis)) {
       return NextResponse.json({ error: "Nama kategori dan jenis suku bunga wajib diisi" }, { status: 400 });
@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
     const kategori = await prisma.kategoriBunga.create({
       data: {
         jenisId: targetJenisId,
+        sheet: sheet?.trim() || null,
         nama: nama.trim(),
         slug,
         deskripsi: deskripsi?.trim() || null,

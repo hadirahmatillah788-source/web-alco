@@ -35,6 +35,7 @@ interface ProdukBungaItem {
 
 interface KategoriBungaItem {
   id: string;
+  sheet?: string | null;
   nama: string;
   slug: string;
   deskripsi?: string | null;
@@ -62,7 +63,8 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
   const [groups, setGroups] = useState<JenisBungaGroup[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Sub-menu kategori terpilih (ID Kategori aktif)
+  // Sub-menu sheet & kategori terpilih (ID Kategori aktif)
+  const [selectedSheet, setSelectedSheet] = useState<string>("ALL");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
 
   // Maker Modals
@@ -72,6 +74,7 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
   const [editingProduct, setEditingProduct] = useState<ProdukBungaItem | null>(null);
 
   // Form states for Category
+  const [categorySheet, setCategorySheet] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [categoryDesc, setCategoryDesc] = useState("");
   const [savingCategory, setSavingCategory] = useState(false);
@@ -114,9 +117,10 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
     fetchData();
   }, [activeTab]);
 
-  // Saat berpindah jenis (Konven vs Syariah), update kategori terpilih
+  // Saat berpindah jenis (Konven vs Syariah), update sheet & kategori terpilih
   const handleTabChange = (tab: "konvensional" | "syariah") => {
     setActiveTab(tab);
+    setSelectedSheet("ALL");
     const targetGroup = groups.find(
       (g) => g.kode === (tab === "konvensional" ? "KONVENSIONAL" : "SYARIAH")
     );
@@ -132,9 +136,26 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
   );
   const categories = currentGroup?.kategori || [];
 
+  const sheetNames = Array.from(
+    new Set(categories.map((k) => k.sheet).filter((s): s is string => Boolean(s)))
+  );
+  const activeSheet =
+    selectedSheet !== "ALL" && sheetNames.includes(selectedSheet) ? selectedSheet : "ALL";
+  const visibleCategories =
+    activeSheet === "ALL" ? categories : categories.filter((k) => k.sheet === activeSheet);
+
+  const handleSelectSheet = (sheet: string) => {
+    setSelectedSheet(sheet);
+    const filtered = sheet === "ALL" ? categories : categories.filter((k) => k.sheet === sheet);
+    if (!filtered.some((k) => k.id === selectedCategoryId)) {
+      setSelectedCategoryId(filtered[0]?.id || "");
+    }
+  };
+
   // Kategori aktif berdasarkan sub-menu yang diklik
   const activeCategory =
-    categories.find((k) => k.id === selectedCategoryId) || (categories.length > 0 ? categories[0] : null);
+    visibleCategories.find((k) => k.id === selectedCategoryId) ||
+    (visibleCategories.length > 0 ? visibleCategories[0] : null);
 
   // Open add product modal
   const handleOpenAddProduct = () => {
@@ -227,6 +248,7 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jenisId: currentGroup.id,
+          sheet: categorySheet.trim() || null,
           nama: categoryName.trim(),
           deskripsi: categoryDesc.trim() || null,
         }),
@@ -235,6 +257,7 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
       if (res.ok) {
         const json = await res.json();
         setIsCategoryModalOpen(false);
+        setCategorySheet("");
         setCategoryName("");
         setCategoryDesc("");
         await fetchData();
@@ -278,7 +301,10 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
 
           {isMaker && (
             <button
-              onClick={() => setIsCategoryModalOpen(true)}
+              onClick={() => {
+                setCategorySheet(activeSheet !== "ALL" ? activeSheet : "");
+                setIsCategoryModalOpen(true);
+              }}
               className="bg-[#143265] hover:bg-[#0f244a] text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -322,12 +348,62 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Sub Menu Horizontal Pills/Tabs */}
+          {/* Sub Menu Sheet (Kredit / DPK) jika kategori memiliki pengelompokan sheet */}
+          {sheetNames.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
+                Sheet:
+              </span>
+              <button
+                onClick={() => handleSelectSheet("ALL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer select-none ${
+                  activeSheet === "ALL"
+                    ? "bg-slate-800 text-white shadow-xs"
+                    : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                }`}
+              >
+                <span>Semua Sheet</span>
+                <span
+                  className={`text-[10px] px-1.5 rounded-full font-extrabold ${
+                    activeSheet === "ALL" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {categories.length}
+                </span>
+              </button>
+              {sheetNames.map((sheetName) => {
+                const isSheetSelected = activeSheet === sheetName;
+                const sheetCatCount = categories.filter((k) => k.sheet === sheetName).length;
+                return (
+                  <button
+                    key={sheetName}
+                    onClick={() => handleSelectSheet(sheetName)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer select-none ${
+                      isSheetSelected
+                        ? "bg-slate-800 text-white shadow-xs"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    <span>Sheet {sheetName}</span>
+                    <span
+                      className={`text-[10px] px-1.5 rounded-full font-extrabold ${
+                        isSheetSelected ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {sheetCatCount}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Sub Menu Horizontal Pills/Tabs Kategori */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 border-b border-slate-100 scrollbar-thin">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
               Kategori:
             </span>
-            {categories.map((kat) => {
+            {visibleCategories.map((kat) => {
               const isSelected = activeCategory?.id === kat.id;
               const productCount = kat.produk?.length || 0;
 
@@ -342,6 +418,17 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
                   }`}
                 >
                   <span>{kat.nama}</span>
+                  {activeSheet === "ALL" && kat.sheet && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${
+                        isSelected
+                          ? "bg-blue-400/20 text-blue-100"
+                          : "bg-white/80 text-slate-500 border border-slate-200/80"
+                      }`}
+                    >
+                      {kat.sheet}
+                    </span>
+                  )}
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
                       isSelected
@@ -362,9 +449,14 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
               {/* Header Kategori Terpilih */}
               <div className="p-4 bg-slate-50/80 border-b border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                     <span className="w-2 h-4 bg-[#143265] rounded-full inline-block" />
-                    Kategori: {activeCategory.nama}
+                    <span>Kategori: {activeCategory.nama}</span>
+                    {activeCategory.sheet && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-[#143265] border border-blue-200/80">
+                        Sheet: {activeCategory.sheet}
+                      </span>
+                    )}
                   </h3>
                   {activeCategory.deskripsi && (
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -532,6 +624,19 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
             </div>
 
             <form onSubmit={handleSaveCategory} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Kelompok Sheet (Opsional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Misal: Kredit, DPK..."
+                  value={categorySheet}
+                  onChange={(e) => setCategorySheet(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#143265] focus:outline-none"
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Nama Kategori Baru
