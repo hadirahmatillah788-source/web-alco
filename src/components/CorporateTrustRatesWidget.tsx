@@ -133,6 +133,11 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
   const currentGroup = groups.find(
     (g) => g.kode === (activeTab === "konvensional" ? "KONVENSIONAL" : "SYARIAH")
   );
+  const syariahHasData = Boolean(
+    groups
+      .find((g) => g.kode === "SYARIAH")
+      ?.kategori?.some((k) => k.produk && k.produk.length > 0)
+  );
   const categories = currentGroup?.kategori || [];
 
   const sheetNames = Array.from(
@@ -331,7 +336,7 @@ export function CorporateTrustRatesWidget({ onRefreshNeeded }: CorporateTrustRat
               : "text-slate-500 hover:text-slate-700"
           }`}
         >
-          Suku Bunga Syariah (Menyusul)
+          {syariahHasData ? "Suku Bunga Syariah" : "Suku Bunga Syariah (Menyusul)"}
         </button>
       </div>
 
